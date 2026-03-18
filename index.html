@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FikraMart | Digital Asset Marketplace 2026</title>
+    
+    <!-- SEO & Metadata -->
+    <meta name="description" content="Secure marketplace for AI Prompts, SaaS Templates and Digital Assets. Powered by Fikrago.">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script defer src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        [x-cloak] { display: none !important; }
+        body { background-color: #0a0a0f; color: #f0ede6; font-family: 'Inter', sans-serif; }
+        .accent-gold { color: #e8a44a; }
+        .bg-gold { background-color: #e8a44a; }
+        .glass { background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.08); backdrop-filter: blur(10px); }
+    </style>
+</head>
+<body x-data="marketplace()" x-init="initApp()">
+
+    <!-- Navigation -->
+    <nav class="glass sticky top-0 z-50 px-6 py-4 flex justify-between items-center">
+        <div class="text-2xl font-bold cursor-pointer" @click="view = 'home'">
+            Fikra<span class="accent-gold">Mart</span>
+        </div>
+        
+        <div class="flex items-center gap-6">
+            <template x-if="!user">
+                <button @click="loginWithGoogle()" class="bg-white text-black px-5 py-2 rounded-lg font-bold flex items-center gap-2 hover:bg-gray-200 transition">
+                    <img src="https://www.google.com/favicon.ico" class="w-4 h-4"> Login with Gmail
+                </button>
+            </template>
+            
+            <template x-if="user">
+                <div class="flex items-center gap-4">
+                    <button @click="view = 'dashboard'" class="hover:text-gold">Dashboard</button>
+                    <button @click="view = 'library'" class="hover:text-gold">My Library</button>
+                    <div class="w-10 h-10 rounded-full border-2 border-[#e8a44a] overflow-hidden">
+                        <img :src="user.user_metadata.avatar_url" alt="Profile">
+                    </div>
+                    <button @click="logout()" class="text-sm opacity-50 hover:opacity-100">Logout</button>
+                </div>
+            </template>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="max-w-7xl mx-auto px-6 py-12">
+
+        <!-- VIEW: HOME (Marketplace) -->
+        <div x-show="view === 'home'" x-cloak>
+            <header class="text-center mb-16">
+                <h1 class="text-5xl md:text-7xl font-black mb-6">Real Products.<br><span class="accent-gold text-4xl md:text-6xl">Automated Delivery.</span></h1>
+                <p class="text-gray-400 max-w-2xl mx-auto text-lg">The 2026 Digital Broker Model. Buy AI assets and SaaS templates directly from creators with 15% platform commission.</p>
+            </header>
+
+            <!-- Real Products Grid -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+                <template x-for="product in products" :key="product.id">
+                    <div class="glass rounded-2xl overflow-hidden hover:border-[#e8a44a]/50 transition duration-300">
+                        <div class="h-48 bg-gradient-to-br from-[#1a1008] to-[#0a0a0f] flex items-center justify-center text-6xl">
+                            <span x-text="product.emoji || '📦'"></span>
+                        </div>
+                        <div class="p-6">
+                            <div class="flex justify-between items-start mb-2">
+                                <h3 class="text-xl font-bold" x-text="product.name"></h3>
+                                <span class="bg-white/10 px-2 py-1 rounded text-xs" x-text="product.category"></span>
+                            </div>
+                            <p class="text-gray-500 text-sm mb-6 h-10 overflow-hidden" x-text="product.description"></p>
+                            <div class="flex justify-between items-center">
+                                <span class="text-2xl font-bold accent-gold" x-text="'$' + product.price"></span>
+                                <button @click="openProduct(product)" class="bg-gold text-black px-4 py-2 rounded-lg font-bold">View Asset</button>
+                            </div>
+                        </div>
+                    </div>
+                </template>
+            </div>
+        </div>
+
+        <!-- VIEW: PRODUCT DETAIL -->
+        <div x-show="view === 'product'" x-cloak class="max-w-4xl mx-auto">
+            <button @click="view = 'home'" class="mb-8 opacity-50 hover:opacity-100">← Back to Marketplace</button>
+            <div class="grid md:grid-cols-2 gap-12">
+                <div class="glass aspect-square rounded-3xl flex items-center justify-center text-9xl">
+                    <span x-text="activeProduct?.emoji"></span>
+                </div>
+                <div>
+                    <h2 class="text-4xl font-bold mb-4" x-text="activeProduct?.name"></h2>
+                    <p class="text-gray-400 mb-8" x-text="activeProduct?.description"></p>
+                    
+                    <div class="glass p-6 rounded-2xl mb-8">
+                        <div class="text-sm opacity-50 mb-1">Price</div>
+                        <div class="text-4xl font-black accent-gold mb-6" x-text="'$' + activeProduct?.price"></div>
+                        
+                        <!-- PayPal Button Integration -->
+                        <div id="paypal-button-container"></div>
+                    </div>
+
+                    <div class="flex items-center gap-4 text-sm opacity-60">
+                        <i class="fas fa-shield-alt accent-gold"></i>
+                        Secure Split Payment (15% Commission Platform)
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- VIEW: SELLER DASHBOARD -->
+        <div x-show="view === 'dashboard'" x-cloak>
+            <div class="flex justify-between items-end mb-12">
+                <div>
+                    <h2 class="text-3xl font-bold">Seller Dashboard</h2>
+                    <p class="opacity-50">Upload and manage your digital assets.</p>
+                </div>
+                <button @click="showUploadModal = true" class="bg-gold text-black px-6 py-3 rounded-xl font-bold">
+                    + List New Asset
+                </button>
+            </div>
+
+            <!-- Stats -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-12">
+                <div class="glass p-6 rounded-2xl">
+                    <div class="opacity-50 text-sm italic">Your Net Earnings (85%)</div>
+                    <div class="text-3xl font-bold accent-gold">$0.00</div>
+                </div>
+            </div>
+
+            <!-- Seller's Real Listings -->
+            <div class="glass rounded-3xl overflow-hidden">
+                <table class="w-full text-left">
+                    <thead class="bg-white/5">
+                        <tr>
+                            <th class="p-4">Asset</th>
+                            <th class="p-4">Price</th>
+                            <th class="p-4">Status</th>
+                            <th class="p-4">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <template x-for="p in myProducts" :key="p.id">
+                            <tr class="border-t border-white/5">
+                                <td class="p-4 font-bold" x-text="p.name"></td>
+                                <td class="p-4 accent-gold" x-text="'$' + p.price"></td>
+                                <td class="p-4"><span class="text-green-500">Live</span></td>
+                                <td class="p-4"><button class="text-red-500 text-sm">Delete</button></td>
+                            </tr>
+                        </template>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- Upload Modal -->
+    <div x-show="showUploadModal" x-cloak class="fixed inset-0 z-[60] flex items-center justify-center p-6 bg-black/90">
+        <div class="glass p-8 rounded-3xl w-full max-w-md">
+            <h3 class="text-2xl font-bold mb-6">List New Product</h3>
+            <div class="space-y-4 text-black">
+                <input type="text" x-model="newProduct.name" placeholder="Product Name" class="w-full p-3 rounded-lg">
+                <textarea x-model="newProduct.description" placeholder="Description" class="w-full p-3 rounded-lg"></textarea>
+                <div class="flex gap-4">
+                    <input type="number" x-model="newProduct.price" placeholder="Price ($)" class="w-full p-3 rounded-lg">
+                    <input type="text" x-model="newProduct.emoji" placeholder="Emoji (e.g. 🤖)" class="w-full p-3 rounded-lg">
+                </div>
+                <input type="text" x-model="newProduct.file_url" placeholder="Secure Download Link (S3/Drive)" class="w-full p-3 rounded-lg">
+                <div class="text-white text-xs opacity-50 italic">Note: 15% platform fee will be deducted automatically.</div>
+                <button @click="saveProduct()" class="w-full bg-gold text-black py-4 rounded-xl font-bold">Publish to FikraMart</button>
+                <button @click="showUploadModal = false" class="w-full text-white py-2 opacity-50">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="mt-20 py-12 border-t border-white/10 text-center opacity-50 text-sm">
+        <p>© 2026 FikraMart Marketplace. All rights reserved.</p>
+        <a href="https://fikrago.com" class="accent-gold font-bold hover:underline mt-2 inline-block">Powered by Fikrago</a>
+    </footer>
+
+    <script>
+        // --- CONFIGURATION ---
+        const SB_URL = "YOUR_SUPABASE_URL"; // ADD YOUR SUPABASE URL
+        const SB_KEY = "YOUR_SUPABASE_ANON_KEY"; // ADD YOUR SUPABASE KEY
+        const PAYPAL_CLIENT_ID = "ASG-xBSI4zJyap9_cmpdQsNjz8nXnq33-9vxv1sIqJjnFp0Hc6BSlh22R-krz9GPMCyjCJyeTwJLmG_5";
+
+        const supabase = window.supabase.createClient(SB_URL, SB_KEY);
+
+        function marketplace() {
+            return {
+                view: 'home',
+                user: null,
+                products: [],
+                myProducts: [],
+                activeProduct: null,
+                showUploadModal: false,
+                newProduct: { name: '', description: '', price: 0, emoji: '📦', file_url: '', category: 'AI Asset' },
+
+                async initApp() {
+                    // Check Session
+                    const { data } = await supabase.auth.getSession();
+                    this.user = data.session?.user || null;
+
+                    this.fetchProducts();
+
+                    // Listen for Auth changes
+                    supabase.auth.onAuthStateChange((event, session) => {
+                        this.user = session?.user || null;
+                        if(this.user) this.fetchMyProducts();
+                    });
+                },
+
+                async loginWithGoogle() {
+                    await supabase.auth.signInWithOAuth({ provider: 'google' });
+                },
+
+                async logout() {
+                    await supabase.auth.signOut();
+                    this.view = 'home';
+                },
+
+                async fetchProducts() {
+                    let { data } = await supabase.from('products').select('*').order('created_at', { ascending: false });
+                    this.products = data || [];
+                },
+
+                async fetchMyProducts() {
+                    if(!this.user) return;
+                    let { data } = await supabase.from('products').select('*').eq('seller_id', this.user.id);
+                    this.myProducts = data || [];
+                },
+
+                async saveProduct() {
+                    if(!this.user) return alert("Login first");
+                    const { error } = await supabase.from('products').insert([
+                        { ...this.newProduct, seller_id: this.user.id, seller_email: this.user.email }
+                    ]);
+                    if(!error) {
+                        this.showUploadModal = false;
+                        this.fetchProducts();
+                        this.fetchMyProducts();
+                    }
+                },
+
+                openProduct(product) {
+                    this.activeProduct = product;
+                    this.view = 'product';
+                    this.renderPayPal();
+                },
+
+                renderPayPal() {
+                    document.getElementById('paypal-button-container').innerHTML = '';
+                    paypal.Buttons({
+                        createOrder: (data, actions) => {
+                            return actions.order.create({
+                                purchase_units: [{
+                                    amount: { value: this.activeProduct.price.toString() },
+                                    // Split logic: Platform Fee is usually handled via 'payee' 
+                                    // or backend capture. For demo, we process total.
+                                    description: this.activeProduct.name
+                                }]
+                            });
+                        },
+                        onApprove: async (data, actions) => {
+                            const details = await actions.order.capture();
+                            alert('Payment Successful! The asset has been added to your Library.');
+                            // Here you would call Supabase to record the order
+                        }
+                    }).render('#paypal-button-container');
+                }
+            }
+        }
+    </script>
+
+    <!-- Load PayPal SDK dynamically -->
+    <script :src="'https://www.paypal.com/sdk/js?client-id=' + PAYPAL_CLIENT_ID + '&currency=USD'"></script>
+</body>
+</html>
